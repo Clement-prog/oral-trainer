@@ -19,7 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qsl, unquote, urlsplit
 
-from . import __version__, ancrage, cadrage, onboarding, scoring, simulation
+from . import __version__, ancrage, cadrage, debrief as debriefing, onboarding, scoring, simulation
 from .analyse import compter_bequilles, mots
 from .config import DEFAULT_HOST, DEFAULT_PORT, MAX_BODY_BYTES, WEB_DIR
 from .engines import MOTEURS, EngineError, SimContext, Turn, get_engine, lister_moteurs
@@ -408,13 +408,21 @@ class Handler(BaseHTTPRequestHandler):
         tours = storage.tours(seance["id"])
         if not any(t["locuteur"] == "apprenant" for t in tours):
             raise ApiError(400, "Aucune prise de parole à évaluer.")
-        carte = scoring.noter(tours, seance["module_id"], seance["trame_id"], ref)  # EF-44
-        debrief = scoring.debrief(carte, tours, seance["trame_id"], seance["enjeu"], ref)
-        debrief.update(justifications=carte.justifications, analyse=carte.analyse, ratio_parole=carte.ratio_parole)
+        carte, debrief = debriefing.construire_debrief(seance, tours, ref, self._moteur_debrief())  # EF-40…44
         storage.enregistrer_evaluation(seance["id"], "simulation", carte.notes, carte.tics, debrief)
         storage.changer_statut(seance["id"], "evaluee")
         niveau = self._maj_niveau(seance)
         return 201, {**self._evaluation_vue(seance, storage.evaluations(seance["id"])[0]), "niveau": niveau}
+
+    def _moteur_debrief(self):
+        """Moteur de la session (facultative) pour le qualitatif ; None → débrief local (la note ne change pas)."""
+        session = self._session(requise=False)
+        if session is None:
+            return None
+        try:
+            return self.app.engine_factory(session.moteur, cle_api=session.cle_api, modele=session.modele)
+        except (EngineError, ValueError):
+            return None
 
     def _maj_niveau(self, seance: dict) -> dict:
         """EF-54 : recalcul Shu-Ha-Ri après chaque évaluation de simulation."""

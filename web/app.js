@@ -576,6 +576,7 @@ function rendreDebrief(ev) {
       h("div", { class: "jauge", role: "meter", "aria-valuemin": 0, "aria-valuemax": c.bareme, "aria-valuenow": c.note,
         "aria-label": c.nom }, remplie),
       h("p", {}, c.phrase || ""),
+      d.commentaires && d.commentaires[c.id] ? h("p", { class: "detail" }, d.commentaires[c.id]) : null,
       c.verbatim ? h("blockquote", { class: "verbatim" }, surligner(`« ${c.verbatim} »`)) : null);
   }));
   const lignesTics = Object.entries(ev.tics).map(([b, n]) => h("tr", {}, h("td", {}, `« ${b} »`), h("td", {}, String(n))));
@@ -586,6 +587,17 @@ function rendreDebrief(ev) {
       + (analyse.debit_mpm ? ` · débit ${analyse.debit_mpm} mots/min` : "")
       + (d.ratio_parole !== null && d.ratio_parole !== undefined ? ` · temps de parole ${d.ratio_parole} %` : "")),
     d.verbatims_tics.length ? h("ul", {}, d.verbatims_tics.map((v) => h("li", {}, surligner(v)))) : h("p", {}, "Aucune béquille relevée."));
+  const axes = h("div", { class: "carte axes" }, h("h3", {}, "Axes d'amélioration concrets"),
+    (d.axes || []).length
+      ? h("ol", {}, d.axes.map((a) => h("li", { class: "axe" },
+        h("div", { class: "critere-entete" }, h("span", {}, a.nom), h("span", {}, `${a.note} / 4 · +${a.gain_potentiel} pt possible`)),
+        h("ul", { class: "constats" }, a.constats.map((c) => h("li", {}, c))),
+        h("ul", { class: "actions-axe" }, a.actions.map((x) => h("li", {}, x))),
+        h("p", { class: "detail" }, `Exercice : ${a.exercice}`),
+        h("p", { class: "detail" }, `Objectif mesurable : ${a.indicateur}`))))
+      : h("p", {}, "Aucun critère sous 4/4 : verrouillez ce niveau en montant la pression."),
+    (d.points_forts || []).length
+      ? h("p", { class: "detail" }, `Points forts à préserver : ${d.points_forts.map((p) => p.nom).join(", ")}.`) : null);
   const reformulations = h("div", { class: "carte" }, h("h3", {}, "3 reformulations d'élite"),
     d.reformulations.map((r) => h("div", { class: "reformulation" },
       r.original ? h("span", { class: "avant" }, r.original) : null,
@@ -595,9 +607,12 @@ function rendreDebrief(ev) {
   vider($("#debrief")).append(
     h("div", { class: "carte" }, h("div", { class: "score" }, h("span", { class: "score-total" }, String(ev.total)),
       h("span", { class: "score-sur" }, "/ 20")), h("p", {}, d.verdict),
+      d.synthese ? h("p", {}, d.synthese) : null,
+      d.repli ? h("p", { class: "detail" }, d.repli) : null,
       ev.niveau ? h("p", { class: "detail" }, `Niveau ${ev.niveau.apres.toUpperCase()}`
         + (ev.niveau.avant !== ev.niveau.apres ? ` (avant : ${ev.niveau.avant.toUpperCase()})` : "")) : null),
     h("div", { class: "carte priorite" }, h("h3", {}, `Priorité unique : ${d.priorite.nom}`), h("p", {}, d.priorite.consigne)),
+    axes,
     h("div", { class: "carte" }, h("h3", {}, "Grille sur 20"), criteres),
     h("div", { class: "grille" }, tics, reformulations),
     h("div", { class: "actions" },

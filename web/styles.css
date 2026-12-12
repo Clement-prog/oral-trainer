@@ -183,3 +183,9 @@ mark { background: rgba(234, 88, 12, .25); color: var(--accent-clair); border-ra
   .bascule { margin-left: 0; }
   .bulle { max-width: 100%; }
 }
+
+/* Axes d'amélioration (phase 4) */
+.axes ol { padding-left: 1.2rem; display: grid; gap: 1rem; }
+.axe .constats { color: var(--texte-doux); margin: .4rem 0; }
+.axe .actions-axe li::marker { color: var(--accent); }
+.axe .actions-axe { font-weight: 600; margin: .3rem 0; }

@@ -9,9 +9,11 @@ from ..config import ENGINE_TIMEOUT_S
 from ..parametres import planifier_tactique
 from ..sessions import masquer_cle
 from .base import EngineError, Reply, SimContext, Turn, numero_tour
-from .prompts import prompt_interlocuteur
+from .prompts import prompt_debrief, prompt_interlocuteur
 
 MAX_REPLIQUE = 1200
+MAX_DEBRIEF = 6000  # caractères acceptés pour le JSON de débrief
+TOKENS_DEBRIEF = 1200
 
 
 class TransportError(Exception):
@@ -52,7 +54,7 @@ class RemoteEngine:
         return f"{type(self).__name__}(modele={self.modele!r}, cle_api={masquer_cle(self._cle_api)!r})"
 
     # À surcharger ----------------------------------------------------------------------------
-    def requete(self, systeme: str, messages: list[dict]) -> tuple[str, dict, dict]:
+    def requete(self, systeme: str, messages: list[dict], max_tokens: int = 400) -> tuple[str, dict, dict]:
         raise NotImplementedError
 
     def extraire(self, reponse: dict) -> str:
@@ -68,8 +70,9 @@ class RemoteEngine:
             messages.insert(0, {"role": "user", "content": "[Début de la simulation]"})
         return messages
 
-    def completer(self, systeme: str, messages: list[dict]) -> str:
-        url, headers, body = self.requete(systeme, messages)
+    def completer(self, systeme: str, messages: list[dict], max_tokens: int = 400,
+                  max_chars: int = MAX_REPLIQUE) -> str:
+        url, headers, body = self.requete(systeme, messages, max_tokens)
         try:
             reponse = self._transport(url, headers, body)
         except TransportError as e:
@@ -82,12 +85,22 @@ class RemoteEngine:
             texte = ""
         if not texte:
             raise EngineError(f"Réponse inattendue de {self.libelle}.")
-        return texte[:MAX_REPLIQUE]
+        return texte[:max_chars]
 
     def reply(self, contexte: SimContext, historique: list[Turn]) -> Reply:
         tactique = planifier_tactique(contexte.pression, max(numero_tour(historique), 1), contexte.seance_id)
         texte = self.completer(prompt_interlocuteur(contexte, tactique), self.messages(historique))
         return Reply(texte, tactique)
+
+    def debrief(self, contexte: SimContext, historique: list[Turn], resume: dict) -> str:
+        """Débrief qualitatif (EF-42) : renvoie le texte brut, validé ensuite par `debrief.valider_distant`.
+
+        La note n'est jamais demandée au LLM : elle lui est fournie (EF-44).
+        """
+        transcription = "\n".join(f"{'APPRENANT' if t.locuteur == 'apprenant' else 'INTERLOCUTEUR'} : {t.texte}"
+                                  for t in historique)
+        messages = [{"role": "user", "content": "Transcription de la simulation :\n" + transcription}]
+        return self.completer(prompt_debrief(contexte, resume), messages, TOKENS_DEBRIEF, MAX_DEBRIEF)
 
     def _message_erreur(self, status: int | None) -> str:
         if status in (401, 403):

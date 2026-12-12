@@ -1,12 +1,12 @@
 # Oral Trainer — Communication, Négociation & Leadership — STATE (mémoire de reprise)
 
 > Lu au début de CHAQUE cycle par l'agent (contexte frais) ; mis à jour à la fin de chaque tâche.
-> Dernière mise à jour : 12/12/2026 — [Fidia Brain / Claude] tâche #5 (interface web d'onboarding adaptatif + parcours 5 phases, avec les briques backend analyse/notation/onboarding/cadrage/ancrage).
+> Dernière mise à jour : 12/12/2026 — [Fidia Brain / Claude] tâche #6 (moteur de débriefing /20 : axes d'amélioration concrets + débrief qualitatif distant validé par schéma JSON avec repli local).
 
 ## 1. Prochaine étape exacte
 **Recette navigateur réelle + Lot D** : lancer `python3 -m oral_trainer.server --port 8765 --db :memory:`, dérouler
 le parcours complet dans Chrome (micro `fr-FR`, TTS, alerte 80 %, repli texte) et Firefox (repli texte), corriger les
-écarts d'UI constatés ; puis enrichir `oral_trainer/engines/local.py` (banque de répliques module × profil × tour,
+écarts d'UI constatés (dont la nouvelle carte « Axes d'amélioration concrets » de la phase 4) ; puis enrichir `oral_trainer/engines/local.py` (banque de répliques module × profil × tour,
 sans modifier `planifier_tactique`) avec tests dans `tests/test_engines.py`.
 
 ### Plan de travail
@@ -24,13 +24,15 @@ sans modifier `planifier_tactique`) avec tests dans `tests/test_engines.py`.
 - [x] Lot E — Ancrage & progression Shu-Ha-Ri : `ancrage.py` (EF-50…54) (vérifié : `test_ancrage` — CA-7, et via API dans `test_parcours`)
 - [x] Lot F — API HTTP : `GET /api/onboarding/questions`, `POST /api/onboarding`, `GET …/cadrage`, `POST …/demarrer`, `POST|GET …/evaluation` (409), `GET|POST …/ancrage`, tics en direct dans `/tours` (vérifié : `test_parcours` — CA-1)
 - [x] Lot G — Frontend `web/` (index.html, styles.css, app.js : machine à états 5 phases, Web Speech API + repli texte, charte ardoise/#EA580C) (vérifié : `test_web` — CSP, routes, `node --check` ; **non recetté dans un vrai navigateur**)
-- [ ] Lot H (reste) — débrief qualitatif distant (3 reformulations validées par schéma JSON, repli local)
+- [x] Lot H (reste) — débrief qualitatif distant : `RemoteEngine.debrief` + `debrief.valider_distant` (3 reformulations validées par schéma JSON, repli local item par item, note inchangée — EF-42/44) (vérifié : `test_debrief`, faux transport)
+- [x] Moteur de débriefing phase 4 (`debrief.py`) : axes d'amélioration concrets (constats chiffrés + verbatims, actions, exercice, indicateur mesurable, gain potentiel), points forts, affichage web (vérifié : `test_debrief` 19 tests, `node --check`)
 
 ## 2. Journal
 - 12/12/2026 10:58 [Fidia Brain] Univers projet créé (`/srv/projects/oral-trainer`, branche `brain/oral-trainer`).
 - 12/12/2026 [Claude] Tâche #3 : `docs/ARCHITECTURE.md` + `docs/CAHIER_DES_CHARGES.md` rédigés, `tests/test_specifications.py` ajouté, `data/` ignoré par git ; 14 tests OK.
 - 12/12/2026 [Claude] Tâche #4 : socle backend stdlib (`oral_trainer/` : config, parametres, referentiel, storage, sessions, engines/, server) + 6 fichiers de tests ; 63 tests OK.
 - 12/12/2026 [Claude] Tâche #5 : frontend `web/` 5 phases + `analyse`, `scoring`, `onboarding`, `cadrage`, `simulation`, `ancrage` + routes API ; 7 fichiers de tests ajoutés ; 110 tests OK.
+- 12/12/2026 [Claude] Tâche #6 : moteur de débriefing `debrief.py` (axes d'amélioration concrets, débrief distant validé JSON + repli local), `RemoteEngine.debrief`, `prompt_debrief`, UI phase 4 ; `tests/test_debrief.py` ; 129 tests OK.
 
 ## 3. Parking lot
 - Graphique de progression par module sur l'écran bilan (skill dataviz) — après Lot G.
@@ -42,6 +44,8 @@ sans modifier `planifier_tactique`) avec tests dans `tests/test_engines.py`.
 - Envoyer au serveur le nombre de silences pleins mesurés côté client (aujourd'hui affiché seulement) pour l'intégrer au critère vocal.
 - Phase 3 : permettre un tour « silence volontaire » (réponse au silence tactique sans texte).
 - Reprise de séance après rechargement de page (jeton en mémoire seulement → la session est perdue au F5).
+- Débrief distant : tester en conditions réelles (vraies clés) le respect du format JSON par Claude/OpenAI/Gemini ; envisager le mode JSON natif (`response_format` OpenAI, `responseMimeType` Gemini) pour réduire les rejets.
+- Axes d'amélioration : suivre d'une séance à l'autre si l'indicateur mesurable de l'axe n°1 est atteint (historique par critère).
 
 ### Relais — tâche #3
 - **Fait** : architecture technique (`docs/ARCHITECTURE.md` : principes, arborescence cible, couches, composants, schéma SQLite complet, API REST par phase, moteurs IA avec interface injectable, sécurité, stratégie de tests) et cahier des charges (`docs/CAHIER_DES_CHARGES.md` : EF-01…55, ENF-01…09, onboarding adaptatif Q1–Q4 + Q2bis avec table de décision Q1 → module/trame/profil/pression, tactiques par pression, grille /20 avec descripteurs 0–4 et heuristiques déterministes, règles Shu-Ha-Ri, CA-1…8, lots A–H). Travail en cours précédent (`PROJECT.md` réécrit, `REFERENTIEL_PEDAGOGIQUE.md`) conservé tel quel ; ajout d'une section 4 « Documents de référence » dans `PROJECT.md`.
@@ -77,8 +81,22 @@ sans modifier `planifier_tactique`) avec tests dans `tests/test_engines.py`.
 - **Points d'attention** : l'UI n'a **pas** été recettée dans un vrai navigateur (pas de navigateur disponible) — seuls la syntaxe (`node --check`), la conformité CSP, l'existence des routes appelées et le service statique sont testés. CSP `default-src 'self'` : aucun script/style/gestionnaire inline dans le HTML (les largeurs des jauges passent par `el.style`, autorisé). `test_web` interdit `innerHTML`, `localStorage`, `sessionStorage`, `eval(` dans `app.js` (même en commentaire). La progression Shu-Ha-Ri est mise à jour **en phase 4** (pas en phase 5, facultative) ; l'évaluation d'ancrage stocke les 5 notes de la simulation avec le critère ciblé remplacé. La réplique d'ouverture est un tour `interlocuteur` (tactique `ouverture`) : elle compte dans le ratio de parole. Les heuristiques sont des marqueurs lexicaux (`scoring.MARQUEURS_TRAME`, `analyse.VAKOG_FLEXIONS`) : à affiner avec de vraies transcriptions. Pas de débrief distant (Lot H reste) : `debrief.source = "local"`.
 - **Prochaine étape exacte** : recette navigateur réelle (Chrome + Firefox) du parcours via `python3 -m oral_trainer.server --port 8765 --db :memory:` puis enrichissement de la banque du moteur local (Lot D reste), comme décrit en §1.
 
+### Relais — tâche #6
+- **Fait** : moteur de débriefing et d'évaluation structurée /20 avec axes d'amélioration concrets.
+  `oral_trainer/debrief.py` : `construire_debrief(seance, tours, ref, moteur)` → (Scorecard, débrief JSON) = `scoring.noter` (note, EF-44) + `scoring.debrief` (verdict, priorité, tics, 3 reformulations locales) + `axes_amelioration` (≤ 3 axes, critères < 4 triés note puis ordre de grille ; axe 1 = priorité unique ; chacun : constats chiffrés avec verbatims, actions concrètes, exercice = `ancrage.CONSIGNES`, indicateur mesurable, `gain_potentiel`) + `points_forts` (critères à 4/4) + `etapes_manquantes` de la trame + ripostes par tactique adverse (`RIPOSTES`).
+  Débrief distant (Lot H) : `RemoteEngine.debrief()` (prompt `prompts.prompt_debrief` : notes fixées fournies, sortie JSON stricte, 1200 tokens) → `valider_distant()` (exactement 3 reformulations ; original cité mot pour mot ; reformulation sans béquille, mot proscrit ni négation ; champs ≤ 400 car. ; item invalide → item local de même rang ; structure invalide / `EngineError` → débrief local + champ `repli` ; clés `total`/`notes` ignorées). `debrief.source` = nom du moteur si enrichi, sinon `local`.
+  Serveur : `POST /api/seances/{id}/evaluation` utilise `construire_debrief` avec le moteur de la session si l'en-tête `X-Session` est présent (facultatif ; sans session → local). Adaptateurs Claude/OpenAI/Gemini : `requete(..., max_tokens=400)`.
+  Web : carte « Axes d'amélioration concrets » (constats, actions, exercice, objectif mesurable, points forts), synthèse/commentaires distants et message de repli.
+- **Fichiers touchés** : `oral_trainer/debrief.py` (nouveau), `oral_trainer/engines/{remote,prompts,claude,openai,gemini}.py`, `oral_trainer/server.py`, `web/app.js`, `web/styles.css`, `docs/ARCHITECTURE.md` (arborescence, §4.3, tableau des tests), `tests/test_debrief.py` (nouveau, 19 tests), `STATE.md`.
+- **Tests** : `python3 -m unittest discover -s tests` → `Ran 129 tests in ~1.4s — OK` (aucun réseau : faux transports ; bases `:memory:` ; serveur `127.0.0.1` port 0) ; `node --check web/app.js` OK.
+- **Points d'attention** : aucun appel réel aux API distantes (format JSON à valider avec de vraies clés ; un LLM qui paraphrase le verbatim au lieu de le citer verra ses items rejetés → repli local). La validation des verbatims compare des textes normalisés (`analyse.normaliser`) en sous-chaîne. Le débrief distant ajoute un appel réseau (timeout 30 s) au moment de l'évaluation, en synchrone. L'UI n'est toujours pas recettée dans un vrai navigateur. Les évaluations antérieures persistées n'ont pas de champ `axes` : le front tolère son absence (`d.axes || []`).
+- **Prochaine étape exacte** : recette navigateur réelle (Chrome + Firefox) du parcours via `python3 -m oral_trainer.server --port 8765 --db :memory:` (vérifier l'affichage de la carte « Axes d'amélioration concrets »), puis enrichir la banque de `oral_trainer/engines/local.py` (Lot D reste) avec tests dans `tests/test_engines.py`.
+
 ## Relais inter-moteurs (tenu par le runner — ne pas effacer les marqueurs)
 <!-- brain:relais:debut -->
+- **12/12/2026 11:31** · tâche #6 « Implémenter le moteur de débriefing et d'évaluation structurée sur 20 avec axes d'amélioration concrets » · moteur **claude** · essai 1 · 4 min 46 s · **VALIDÉE**
+  - Fichiers touchés : STATE.md, docs/ARCHITECTURE.md, oral_trainer/debrief.py, oral_trainer/engines/claude.py, oral_trainer/engines/gemini.py, oral_trainer/engines/openai.py, oral_trainer/engines/prompts.py, oral_trainer/engines/remote.py, oral_trainer/server.py, tests/test_debrief.py, web/app.js, web/styles.css
+  - Vérification : `python3 -m unittest discover -s tests` OK
 - **12/12/2026 11:26** · tâche #5 « Développer l'interface web d'onboarding adaptatif et le parcours d'entraînement vocal en 5 phases » · moteur **claude** · essai 1 · 12 min 30 s · **VALIDÉE**
   - Fichiers touchés : STATE.md, docs/ARCHITECTURE.md, oral_trainer/analyse.py, oral_trainer/ancrage.py, oral_trainer/cadrage.py, oral_trainer/onboarding.py, oral_trainer/scoring.py, oral_trainer/server.py, oral_trainer/simulation.py, tests/test_analyse.py, tests/test_ancrage.py, tests/test_cadrage.py, tests/test_onboarding.py, tests/test_parcours.py, tests/test_scoring.py, tests/test_web.py, web/app.js, web/favicon.svg, web/index.html, web/styles.css
   - Vérification : `python3 -m unittest discover -s tests` OK

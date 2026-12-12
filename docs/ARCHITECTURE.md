@@ -32,6 +32,7 @@ oral-trainer/
 │   ├── simulation.py              ← Phase 3 : moteur de tour de parole, relances tactiques
 │   ├── analyse.py                 ← détection béquilles, négations, VAKOG, débit, ratio
 │   ├── scoring.py                 ← Phase 4 : grille 5 × 4 = /20, reformulations d'élite
+│   ├── debrief.py                 ← Phase 4 : orchestration du débrief, axes d'amélioration, validation JSON distante
 │   ├── ancrage.py                 ← Phase 5 : micro-exercice 90 s, progression Shu-Ha-Ri
 │   ├── storage.py                 ← SQLite (schéma, migrations, repositories)
 │   ├── sessions.py                ← sessions HTTP en mémoire (jeton, TTL, clé API)
@@ -103,7 +104,7 @@ class Engine(Protocol):
 
 - Les adaptateurs reçoivent un `transport` injectable (`callable(url, headers, body) -> dict`) : en test, un faux transport ; **aucun appel réseau dans la suite de tests**.
 - Timeout 30 s ; en cas d'erreur (réseau, 401, quota) → réponse `502` côté API avec message neutre et **bascule proposée** sur `simulation` (jamais de fuite de la clé dans le message).
-- **La notation /20 est toujours calculée par `scoring.py`** (déterministe, auditable). Le LLM n'enrichit que le texte qualitatif (verbatims commentés, 3 reformulations d'élite) ; si sa sortie est invalide, on retombe sur le débrief local.
+- **La notation /20 est toujours calculée par `scoring.py`** (déterministe, auditable). Le LLM n'enrichit que le texte qualitatif (verbatims commentés, 3 reformulations d'élite) ; si sa sortie est invalide, on retombe sur le débrief local. Implémentation : `RemoteEngine.debrief()` (JSON strict) → `debrief.valider_distant()` (3 reformulations, verbatim cité mot pour mot, sans béquille/mot proscrit/négation ; item invalide remplacé par l'item local, champs numériques ignorés).
 
 ### 4.4 `sessions.py`
 - Jeton opaque `secrets.token_urlsafe(32)` remis au client (en-tête `X-Session`).
@@ -223,6 +224,7 @@ Erreurs : `400` (validation), `401` (jeton absent/expiré), `404`, `409` (séanc
 | `test_onboarding.py` | Arbre adaptatif, table de décision, valeurs par défaut |
 | `test_analyse.py` | Comptage béquilles (casse, accents, frontières de mots), négations, VAKOG, débit |
 | `test_scoring.py` | Bornes 0–4, total /20, cas de référence (transcriptions étalons) |
+| `test_debrief.py` | Axes d'amélioration, validation du débrief distant, repli local, note identique quel que soit le moteur |
 | `test_ancrage.py` | Choix du critère le plus faible, règles Shu-Ha-Ri |
 | `test_storage.py` | Schéma, contraintes CHECK, cascade, base `:memory:` |
 | `test_engines.py` | Moteur local reproductible ; adaptateurs avec faux transport ; masquage de clé |
