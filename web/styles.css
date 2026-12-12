@@ -1,0 +1,185 @@
+/* Oral Trainer — charte : ardoise/anthracite, accent #EA580C, une action principale par écran (ENF-09).
+   Contrastes vérifiés (WCAG AA) : #F1F5F9 sur #0F172A ≈ 16:1 ; #EA580C sur #0F172A ≈ 5:1 ;
+   #0F172A sur #EA580C ≈ 5:1 (texte des boutons principaux) ; #94A3B8 sur #1E293B ≈ 5,7:1. */
+:root {
+  --fond: #0F172A;
+  --surface: #1E293B;
+  --surface-2: #273449;
+  --bordure: #334155;
+  --texte: #F1F5F9;
+  --texte-doux: #94A3B8;
+  --accent: #EA580C;
+  --accent-clair: #FB923C;
+  --succes: #4ADE80;
+  --danger: #F87171;
+  --rayon: 10px;
+  --police: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html { color-scheme: dark; }
+body {
+  margin: 0; min-height: 100vh; background: var(--fond); color: var(--texte);
+  font: 16px/1.55 var(--police); -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3 { line-height: 1.2; margin: 0 0 .6em; letter-spacing: -.01em; }
+h1 { font-size: clamp(1.7rem, 3.2vw, 2.4rem); }
+h2 { font-size: 1.6rem; }
+h3 { font-size: 1.1rem; color: var(--texte); }
+p { margin: 0 0 .8em; }
+a { color: var(--accent-clair); }
+:focus-visible { outline: 3px solid var(--accent-clair); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+.evitement { position: absolute; left: -999px; top: 0; background: var(--accent); color: var(--fond); padding: .5em 1em; }
+.evitement:focus { left: 1rem; z-index: 10; }
+
+/* --- En-tête & étapes ---------------------------------------------------------------------- */
+.entete {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; padding: .9rem clamp(1rem, 4vw, 2.5rem);
+  border-bottom: 1px solid var(--bordure); background: var(--surface);
+}
+.marque { font-weight: 700; font-size: 1.1rem; display: flex; align-items: center; gap: .5rem; }
+.marque-point { width: .8rem; height: .8rem; border-radius: 50%; background: var(--accent); }
+.etapes { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; margin: 0; padding: 0; }
+.etapes li {
+  display: flex; align-items: center; gap: .4rem; padding: .3rem .7rem; border-radius: 999px;
+  color: var(--texte-doux); font-size: .88rem; border: 1px solid transparent;
+}
+.etapes li span {
+  display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%;
+  background: var(--surface-2); font-size: .78rem; font-weight: 700;
+}
+.etapes li.faite { color: var(--texte); }
+.etapes li.faite span { background: var(--bordure); }
+.etapes li[aria-current="step"] { color: var(--texte); border-color: var(--accent); }
+.etapes li[aria-current="step"] span { background: var(--accent); color: var(--fond); }
+.moteur-actif { margin-left: auto; font-size: .85rem; color: var(--texte-doux); }
+
+/* --- Mise en page --------------------------------------------------------------------------- */
+main { max-width: 980px; margin: 0 auto; padding: clamp(1.2rem, 4vw, 2.5rem) clamp(1rem, 4vw, 2.5rem) 4rem; }
+main:focus { outline: none; }
+.surtitre { color: var(--accent-clair); font-weight: 600; text-transform: uppercase; letter-spacing: .08em; font-size: .8rem; margin-bottom: .3rem; }
+.chapeau { color: var(--texte-doux); font-size: 1.1rem; max-width: 60ch; }
+.carte { background: var(--surface); border: 1px solid var(--bordure); border-radius: var(--rayon); padding: 1.3rem 1.4rem; margin-bottom: 1rem; }
+.grille { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.aide, .detail { color: var(--texte-doux); font-size: .9rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.2rem; align-items: center; }
+
+/* --- Formulaires ---------------------------------------------------------------------------- */
+.formulaire { display: grid; gap: .45rem; max-width: 520px; }
+.formulaire .btn { margin-top: .8rem; justify-self: start; }
+label { font-weight: 600; }
+input, select, textarea {
+  width: 100%; font: inherit; color: var(--texte); background: var(--fond); border: 1px solid var(--bordure);
+  border-radius: 8px; padding: .65rem .8rem;
+}
+textarea { min-height: 7rem; resize: vertical; }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+.compteur-car { font-size: .85rem; color: var(--texte-doux); text-align: right; }
+.compteur-car.invalide { color: var(--danger); }
+
+/* --- Boutons -------------------------------------------------------------------------------- */
+.btn {
+  font: inherit; font-weight: 600; border-radius: 8px; padding: .7rem 1.2rem; cursor: pointer;
+  border: 1px solid var(--bordure); background: var(--surface-2); color: var(--texte);
+}
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn-principal { background: var(--accent); border-color: var(--accent); color: var(--fond); }
+.btn-principal:hover:not(:disabled) { background: var(--accent-clair); }
+.btn-secondaire:hover:not(:disabled) { border-color: var(--accent); }
+.btn-discret { background: transparent; border-color: transparent; color: var(--texte-doux); text-decoration: underline; }
+.btn-micro { display: inline-flex; align-items: center; gap: .5rem; }
+.btn-micro .voyant { width: .7rem; height: .7rem; border-radius: 50%; background: var(--texte-doux); }
+.btn-micro[aria-pressed="true"] { border-color: var(--accent); }
+.btn-micro[aria-pressed="true"] .voyant { background: var(--accent); animation: pulse 1.2s infinite; }
+@keyframes pulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .btn-micro[aria-pressed="true"] .voyant { animation: none; } }
+
+/* --- Phase 1 : choix ------------------------------------------------------------------------ */
+.progression-q { color: var(--texte-doux); font-size: .9rem; margin-bottom: .4rem; }
+.choix { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+.choix button {
+  width: 100%; height: 100%; text-align: left; font: inherit; color: var(--texte); cursor: pointer;
+  background: var(--surface); border: 1px solid var(--bordure); border-radius: var(--rayon); padding: .9rem 1rem;
+  display: grid; gap: .25rem;
+}
+.choix button:hover { border-color: var(--accent); background: var(--surface-2); }
+.choix .libelle { font-weight: 600; }
+.badge {
+  display: inline-block; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+  color: var(--fond); background: var(--accent); border-radius: 4px; padding: .05rem .4rem; justify-self: start;
+}
+.badge-neutre { background: var(--bordure); color: var(--texte); }
+.recap { display: grid; grid-template-columns: max-content 1fr; gap: .5rem 1.2rem; margin: 0; }
+.recap dt { color: var(--texte-doux); }
+.recap dd { margin: 0; font-weight: 600; }
+.recap dd .detail { font-weight: 400; display: block; }
+
+/* --- Phase 2 : cadrage ---------------------------------------------------------------------- */
+.etapes-trame { margin: .4rem 0 .8rem; padding-left: 1.3rem; }
+.etapes-trame li { margin-bottom: .3rem; }
+.exemple { border-left: 3px solid var(--accent); margin: .6rem 0 0; padding: .4rem .9rem; color: var(--texte); background: var(--surface-2); border-radius: 0 6px 6px 0; }
+.vakog { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: .5rem; margin: .5rem 0; }
+.vakog div { background: var(--surface-2); border-radius: 6px; padding: .5rem .7rem; }
+.vakog strong { display: block; font-size: .8rem; color: var(--accent-clair); }
+table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+th, td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--bordure); vertical-align: top; }
+th { color: var(--texte-doux); font-weight: 600; }
+.interdit { color: var(--danger); text-decoration: line-through; }
+
+/* --- Phase 3 : simulation ------------------------------------------------------------------- */
+.tableau-bord { display: flex; flex-wrap: wrap; gap: .8rem 1.6rem; align-items: center; margin-bottom: 1rem; }
+.indicateur { display: grid; }
+.indicateur-libelle { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--texte-doux); }
+.chrono, .compteur { font-size: 1.7rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.chrono.alerte { color: var(--accent-clair); }
+.chrono.fini { color: var(--danger); }
+.bascule { display: flex; gap: .4rem; align-items: center; font-weight: 400; margin-left: auto; }
+.bascule input { width: auto; }
+.dialogue { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .6rem; max-height: 46vh; overflow-y: auto; }
+.bulle { max-width: 85%; padding: .7rem 1rem; border-radius: 12px; }
+.bulle .qui { display: block; font-size: .75rem; color: var(--texte-doux); margin-bottom: .2rem; }
+.bulle-interlocuteur { background: var(--surface); border: 1px solid var(--bordure); justify-self: start; }
+.bulle-apprenant { background: var(--surface-2); border: 1px solid var(--accent); justify-self: end; }
+.tactique { font-size: .75rem; color: var(--accent-clair); margin-top: .3rem; display: block; }
+.zone-saisie { display: grid; gap: .5rem; }
+.interim { color: var(--texte-doux); font-style: italic; min-height: 1.4em; }
+mark { background: rgba(234, 88, 12, .25); color: var(--accent-clair); border-radius: 3px; padding: 0 .15em; }
+
+.bandeau { border-radius: 8px; padding: .7rem 1rem; margin-bottom: 1rem; background: var(--surface-2); border-left: 4px solid var(--accent); }
+.bandeau-erreur { border-left-color: var(--danger); }
+.bandeau .btn { margin-left: .8rem; padding: .35rem .8rem; }
+
+/* --- Phase 4 : débrief ---------------------------------------------------------------------- */
+.score { display: flex; align-items: baseline; gap: .6rem; }
+.score-total { font-size: clamp(3rem, 8vw, 4.5rem); font-weight: 800; color: var(--accent); line-height: 1; }
+.score-sur { font-size: 1.5rem; color: var(--texte-doux); }
+.priorite { border: 1px solid var(--accent); }
+.criteres { list-style: none; padding: 0; margin: 0; display: grid; gap: .9rem; }
+.critere-entete { display: flex; justify-content: space-between; gap: 1rem; font-weight: 600; }
+.jauge { height: .55rem; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin: .35rem 0 .45rem; }
+.jauge-remplie { height: 100%; background: var(--accent); width: 0; transition: width .4s ease; }
+.verbatim { margin: .3rem 0 0; padding: .3rem .8rem; border-left: 2px solid var(--bordure); color: var(--texte-doux); font-style: italic; }
+.reformulation { display: grid; gap: .3rem; padding: .7rem 0; border-bottom: 1px solid var(--bordure); }
+.reformulation:last-child { border-bottom: 0; }
+.avant { color: var(--texte-doux); text-decoration: line-through; }
+.apres { font-weight: 600; }
+.apres::before { content: "→ "; color: var(--accent); }
+
+/* --- Phase 5 & bilan ------------------------------------------------------------------------ */
+.delta { font-size: 2.2rem; font-weight: 800; }
+.delta.positif { color: var(--succes); }
+.delta.negatif { color: var(--danger); }
+.niveau { display: inline-block; font-weight: 700; padding: .1rem .6rem; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent-clair); }
+.modules { list-style: none; margin: 0; padding: 0; display: grid; gap: .7rem; }
+.module-ligne { display: grid; grid-template-columns: 1fr auto; gap: .3rem 1rem; align-items: center; }
+.module-ligne.courant { border-color: var(--accent); }
+.barres { display: flex; align-items: flex-end; gap: 3px; height: 2.2rem; grid-column: 1 / -1; }
+.barre { width: 10px; background: var(--accent); border-radius: 2px 2px 0 0; min-height: 2px; }
+
+@media (max-width: 640px) {
+  .moteur-actif { margin-left: 0; }
+  .bascule { margin-left: 0; }
+  .bulle { max-width: 100%; }
+}

@@ -187,8 +187,10 @@ CREATE TABLE IF NOT EXISTS progression (
 | GET | `/api/onboarding/questions` | 1 | Question suivante selon réponses déjà données |
 | POST | `/api/onboarding` | 1 | Réponses → `ProfilSeance` + création de la séance |
 | GET | `/api/seances/{id}/cadrage` | 2 | Trame, repères VAKOG, substitutions, brief 60 s |
+| POST | `/api/seances/{id}/demarrer` | 3 | Paramètres 5.1 (durée, alerte 80 %, tours) + réplique d'ouverture stockée une seule fois (idempotent) |
 | POST | `/api/seances/{id}/tours` | 3 | Tour apprenant `{texte, duree_ms?}` → réplique interlocuteur + tics détectés en direct |
 | POST | `/api/seances/{id}/evaluation` | 4 | Clôture → `Scorecard` /20 + débrief |
+| GET | `/api/seances/{id}/evaluation` | 4 | Relecture de l'évaluation stockée (404 si non évaluée) |
 | GET | `/api/seances/{id}/ancrage` | 5 | Consigne du micro-exercice 90 s (critère le plus faible) |
 | POST | `/api/seances/{id}/ancrage` | 5 | Réponse → note du critère ciblé, delta, niveau Shu-Ha-Ri mis à jour |
 | GET | `/api/apprenants/{pseudo}/progression` | 5 | Historique et niveau par module |

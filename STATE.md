@@ -1,14 +1,13 @@
 # Oral Trainer — Communication, Négociation & Leadership — STATE (mémoire de reprise)
 
 > Lu au début de CHAQUE cycle par l'agent (contexte frais) ; mis à jour à la fin de chaque tâche.
-> Dernière mise à jour : 12/12/2026 — [Fidia Brain / Claude] tâche #4 (socle backend : config, référentiel, stockage, sessions, API, connecteurs multi-IA).
+> Dernière mise à jour : 12/12/2026 — [Fidia Brain / Claude] tâche #5 (interface web d'onboarding adaptatif + parcours 5 phases, avec les briques backend analyse/notation/onboarding/cadrage/ancrage).
 
 ## 1. Prochaine étape exacte
-Implémenter le **Lot B — Analyse & notation** (`docs/CAHIER_DES_CHARGES.md` §6.1–6.2) : créer
-`oral_trainer/analyse.py` (comptage béquilles depuis `charger_referentiel().bequilles` avec frontières de mots,
-négations directes, mots VAKOG, débit si `duree_ms`, ratio de parole) et `oral_trainer/scoring.py`
-(5 notes 0–4 + total /20 via les heuristiques §6.2), avec `tests/test_analyse.py` et `tests/test_scoring.py`
-couvrant CA-2 (phrase étalon → 4 tics, `vocal ≤ 1`), CA-3 (≥ 16/20) et CA-4 (`Storage.enregistrer_evaluation`).
+**Recette navigateur réelle + Lot D** : lancer `python3 -m oral_trainer.server --port 8765 --db :memory:`, dérouler
+le parcours complet dans Chrome (micro `fr-FR`, TTS, alerte 80 %, repli texte) et Firefox (repli texte), corriger les
+écarts d'UI constatés ; puis enrichir `oral_trainer/engines/local.py` (banque de répliques module × profil × tour,
+sans modifier `planifier_tactique`) avec tests dans `tests/test_engines.py`.
 
 ### Plan de travail
 - [x] Vision, posture, stack et parcours 5 phases dans `PROJECT.md` (vérifié : relu, cohérent avec le référentiel)
@@ -18,18 +17,20 @@ couvrant CA-2 (phrase étalon → 4 tics, `vocal ≤ 1`), CA-3 (≥ 16/20) et CA
 - [x] Lot A — Socle : config (garde-fou périmètre), référentiel (parseur), storage (schéma SQLite) (vérifié : `test_config`, `test_referentiel`, `test_storage`)
 - [x] Socle API & sessions (partie du Lot F) : `sessions.py` (jeton, TTL glissant, clé masquée) + `server.py` (health, référentiel, moteurs, session, apprenants/progression, séances, tours, abandon) (vérifié : `test_sessions`, `test_server` sur port éphémère)
 - [x] Connecteurs multi-IA (Lot H) : `engines/` Claude/OpenAI/Gemini via transport injectable + moteur local minimal + erreurs neutres/bascule (vérifié : `test_engines`, CA-6 dans `test_server`)
-- [ ] Lot B — Analyse & notation : `analyse.py`, `scoring.py` (CA-2, CA-3, CA-4)
-- [ ] Lot C — Onboarding & cadrage : `onboarding.py` (table 3.2, Q2bis), `cadrage.py`
-- [ ] Lot D — Simulation locale : enrichir `engines/local.py` (banque module × profil × tour), `simulation.py` (durées 5.1, fin de séance)
-- [ ] Lot E — Ancrage & progression Shu-Ha-Ri (CA-7)
-- [ ] Lot F — API HTTP : routes restantes onboarding / cadrage / évaluation (409) / ancrage (le socle existe)
-- [ ] Lot G — Frontend `web/` (Web Speech API + repli texte, charte ardoise/#EA580C)
+- [x] Lot B — Analyse & notation : `analyse.py`, `scoring.py` + débrief local (3 reformulations, priorité unique) (vérifié : `test_analyse`, `test_scoring` — CA-2, CA-3, CA-4)
+- [x] Lot C — Onboarding & cadrage : `onboarding.py` (table 3.2, Q2bis, profils pertinents en tête), `cadrage.py` (shu/ha/ri, m3/m6) (vérifié : `test_onboarding` — CA-8, `test_cadrage`)
+- [x] Lot D (partiel) — `simulation.py` : durées 5.1, alerte 80 %, tours max, ouverture déterministe, fin suggérée (vérifié : `test_cadrage.SimulationTest`)
+- [ ] Lot D (reste) — enrichir la banque de `engines/local.py` (module × profil × tour)
+- [x] Lot E — Ancrage & progression Shu-Ha-Ri : `ancrage.py` (EF-50…54) (vérifié : `test_ancrage` — CA-7, et via API dans `test_parcours`)
+- [x] Lot F — API HTTP : `GET /api/onboarding/questions`, `POST /api/onboarding`, `GET …/cadrage`, `POST …/demarrer`, `POST|GET …/evaluation` (409), `GET|POST …/ancrage`, tics en direct dans `/tours` (vérifié : `test_parcours` — CA-1)
+- [x] Lot G — Frontend `web/` (index.html, styles.css, app.js : machine à états 5 phases, Web Speech API + repli texte, charte ardoise/#EA580C) (vérifié : `test_web` — CSP, routes, `node --check` ; **non recetté dans un vrai navigateur**)
 - [ ] Lot H (reste) — débrief qualitatif distant (3 reformulations validées par schéma JSON, repli local)
 
 ## 2. Journal
 - 12/12/2026 10:58 [Fidia Brain] Univers projet créé (`/srv/projects/oral-trainer`, branche `brain/oral-trainer`).
 - 12/12/2026 [Claude] Tâche #3 : `docs/ARCHITECTURE.md` + `docs/CAHIER_DES_CHARGES.md` rédigés, `tests/test_specifications.py` ajouté, `data/` ignoré par git ; 14 tests OK.
 - 12/12/2026 [Claude] Tâche #4 : socle backend stdlib (`oral_trainer/` : config, parametres, referentiel, storage, sessions, engines/, server) + 6 fichiers de tests ; 63 tests OK.
+- 12/12/2026 [Claude] Tâche #5 : frontend `web/` 5 phases + `analyse`, `scoring`, `onboarding`, `cadrage`, `simulation`, `ancrage` + routes API ; 7 fichiers de tests ajoutés ; 110 tests OK.
 
 ## 3. Parking lot
 - Graphique de progression par module sur l'écran bilan (skill dataviz) — après Lot G.
@@ -37,7 +38,10 @@ couvrant CA-2 (phrase étalon → 4 tics, `vocal ≤ 1`), CA-3 (≥ 16/20) et CA
 - Mode « enchaînement » : plusieurs modules dans une même séance.
 - Mesure des silences pleins côté client à affiner (seuil 3 s, tolérance au bruit).
 - Rattacher une séance à sa session/apprenant (aujourd'hui tout jeton valide peut poster sur n'importe quelle séance — acceptable en local mono-utilisateur).
-- Confirmer les modèles par défaut OpenAI (`gpt-4.1-mini`) et Gemini (`gemini-2.5-flash`) au moment du Lot G (sélecteur).
+- Confirmer les modèles par défaut OpenAI (`gpt-4.1-mini`) et Gemini (`gemini-2.5-flash`) (le sélecteur les affiche en placeholder).
+- Envoyer au serveur le nombre de silences pleins mesurés côté client (aujourd'hui affiché seulement) pour l'intégrer au critère vocal.
+- Phase 3 : permettre un tour « silence volontaire » (réponse au silence tactique sans texte).
+- Reprise de séance après rechargement de page (jeton en mémoire seulement → la session est perdue au F5).
 
 ### Relais — tâche #3
 - **Fait** : architecture technique (`docs/ARCHITECTURE.md` : principes, arborescence cible, couches, composants, schéma SQLite complet, API REST par phase, moteurs IA avec interface injectable, sécurité, stratégie de tests) et cahier des charges (`docs/CAHIER_DES_CHARGES.md` : EF-01…55, ENF-01…09, onboarding adaptatif Q1–Q4 + Q2bis avec table de décision Q1 → module/trame/profil/pression, tactiques par pression, grille /20 avec descripteurs 0–4 et heuristiques déterministes, règles Shu-Ha-Ri, CA-1…8, lots A–H). Travail en cours précédent (`PROJECT.md` réécrit, `REFERENTIEL_PEDAGOGIQUE.md`) conservé tel quel ; ajout d'une section 4 « Documents de référence » dans `PROJECT.md`.
@@ -60,8 +64,24 @@ couvrant CA-2 (phrase étalon → 4 tics, `vocal ≤ 1`), CA-3 (≥ 16/20) et CA
 - **Points d'attention** : aucun appel réel aux API Claude/OpenAI/Gemini n'a été testé (pas de clé, pas de réseau) — formats conformes à la doc publique mais à valider en conditions réelles. `engines/openai.py` est un module du paquet (import relatif), ne pas le confondre avec le SDK `openai` (non utilisé). Le moteur local est volontairement minimal (banque par tactique + style de profil) : le Lot D doit l'enrichir sans changer `planifier_tactique` (déterminisme). `POST /api/seances` accepte un profil explicite ; l'onboarding adaptatif (Lot C) devra produire ces champs puis appeler la même logique. Le comptage des béquilles n'est pas encore renvoyé par `/tours` (Lot B : `analyse.py`). Pas de débrief distant (`Engine.debrief`) : à ajouter avec le Lot B/H. Fallback EF-04 : le client recrée une session `simulation` et continue sur la même séance (testé).
 - **Prochaine étape exacte** : implémenter le Lot B (`analyse.py` + `scoring.py` + `tests/test_analyse.py` + `tests/test_scoring.py`, CA-2/CA-3/CA-4) comme décrit en §1.
 
+### Relais — tâche #5
+- **Fait** : parcours web complet en 5 phases + briques backend nécessaires, tout en bibliothèque standard.
+  Backend : `analyse.py` (béquilles du référentiel avec frontières de mots, négations directes, VAKOG + flexions, débit, ratio, questions ouvertes, concessions, précautions) ;
+  `scoring.py` (heuristiques CDC §6.2 → 5 notes 0–4 + total, justification + verbatim par critère, 3 reformulations d'élite par gabarits, priorité unique, verdict) ;
+  `onboarding.py` (Q1→Q4 + Q2bis, table 3.2, profils pertinents en tête, `ProfilSeance`, récapitulatif EF-13) ; `cadrage.py` (trame + exemple adapté à l'enjeu, 3 leviers, VAKOG, lexique, AMP, brief 60 s, contenu selon shu/ha/ri, ratio m3/m6, BATNA m6) ;
+  `simulation.py` (durées 5.1, alerte 80 %, tours max, ouverture déterministe) ; `ancrage.py` (critère le plus faible, consignes 90 s, re-notation d'un seul critère, Shu-Ha-Ri EF-54).
+  API (`server.py`) : `GET /api/onboarding/questions?q1=…`, `POST /api/onboarding` (crée la séance), `GET /api/seances/{id}/cadrage`, `POST …/demarrer` (ouverture idempotente), `/tours` renvoie `analyse.tics_tour/tics_cumul` + `fin_suggeree`, `POST|GET …/evaluation` (409 si déjà évaluée/abandonnée, niveau Shu-Ha-Ri recalculé), `GET|POST …/ancrage` (409 si déjà fait), progression avec recommandation.
+  Frontend `web/` : accueil (pseudo, moteur, clé `password` effacée du DOM après envoi), diagnostic une question par écran avec retour arrière et récapitulatif, cadrage + chrono 60 s, simulation (chrono + alerte 80 %/fin, STT `fr-FR` interim, TTS désactivable, compteur de béquilles en direct, silences pleins ≥ 3 s, bascule EF-04 « Continuer en simulation locale »), débrief /20 (jauges, verbatims surlignés, tics, reformulations), ancrage 90 s (avant → après), bilan par module (niveau + barres de notes).
+- **Fichiers touchés** : `oral_trainer/{analyse,scoring,onboarding,cadrage,simulation,ancrage}.py` (nouveaux), `oral_trainer/server.py`, `web/{index.html,styles.css,app.js,favicon.svg}` (nouveaux), `tests/test_{analyse,scoring,onboarding,cadrage,ancrage,parcours,web}.py` (nouveaux), `docs/ARCHITECTURE.md` (2 routes ajoutées au tableau §4.6), `STATE.md`.
+- **Tests** : `python3 -m unittest discover -s tests` → `Ran 110 tests in ~1.8s — OK` (aucun réseau, bases `:memory:`, serveur `127.0.0.1` port 0 ; aucun `data/` créé).
+- **Points d'attention** : l'UI n'a **pas** été recettée dans un vrai navigateur (pas de navigateur disponible) — seuls la syntaxe (`node --check`), la conformité CSP, l'existence des routes appelées et le service statique sont testés. CSP `default-src 'self'` : aucun script/style/gestionnaire inline dans le HTML (les largeurs des jauges passent par `el.style`, autorisé). `test_web` interdit `innerHTML`, `localStorage`, `sessionStorage`, `eval(` dans `app.js` (même en commentaire). La progression Shu-Ha-Ri est mise à jour **en phase 4** (pas en phase 5, facultative) ; l'évaluation d'ancrage stocke les 5 notes de la simulation avec le critère ciblé remplacé. La réplique d'ouverture est un tour `interlocuteur` (tactique `ouverture`) : elle compte dans le ratio de parole. Les heuristiques sont des marqueurs lexicaux (`scoring.MARQUEURS_TRAME`, `analyse.VAKOG_FLEXIONS`) : à affiner avec de vraies transcriptions. Pas de débrief distant (Lot H reste) : `debrief.source = "local"`.
+- **Prochaine étape exacte** : recette navigateur réelle (Chrome + Firefox) du parcours via `python3 -m oral_trainer.server --port 8765 --db :memory:` puis enrichissement de la banque du moteur local (Lot D reste), comme décrit en §1.
+
 ## Relais inter-moteurs (tenu par le runner — ne pas effacer les marqueurs)
 <!-- brain:relais:debut -->
+- **12/12/2026 11:26** · tâche #5 « Développer l'interface web d'onboarding adaptatif et le parcours d'entraînement vocal en 5 phases » · moteur **claude** · essai 1 · 12 min 30 s · **VALIDÉE**
+  - Fichiers touchés : STATE.md, docs/ARCHITECTURE.md, oral_trainer/analyse.py, oral_trainer/ancrage.py, oral_trainer/cadrage.py, oral_trainer/onboarding.py, oral_trainer/scoring.py, oral_trainer/server.py, oral_trainer/simulation.py, tests/test_analyse.py, tests/test_ancrage.py, tests/test_cadrage.py, tests/test_onboarding.py, tests/test_parcours.py, tests/test_scoring.py, tests/test_web.py, web/app.js, web/favicon.svg, web/index.html, web/styles.css
+  - Vérification : `python3 -m unittest discover -s tests` OK
 - **12/12/2026 11:14** · tâche #4 « Créer le socle backend Python (API FastAPI/Flask, gestion des sessions et des profils, connecteurs multi-IA) » · moteur **claude** · essai 1 · 7 min 53 s · **VALIDÉE**
   - Fichiers touchés : STATE.md, oral_trainer/__init__.py, oral_trainer/config.py, oral_trainer/engines/__init__.py, oral_trainer/engines/base.py, oral_trainer/engines/claude.py, oral_trainer/engines/gemini.py, oral_trainer/engines/local.py, oral_trainer/engines/openai.py, oral_trainer/engines/prompts.py, oral_trainer/engines/remote.py, oral_trainer/parametres.py, oral_trainer/referentiel.py, oral_trainer/server.py, oral_trainer/sessions.py, oral_trainer/storage.py, tests/test_config.py, tests/test_engines.py, tests/test_referentiel.py, tests/test_server.py, tests/test_sessions.py, tests/test_storage.py
   - Vérification : `python3 -m unittest discover -s tests` OK

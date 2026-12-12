@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Oral Trainer — Communication, Influence &amp; Négociation</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <a class="evitement" href="#contenu">Aller au contenu</a>
+  <header class="entete">
+    <div class="marque"><span class="marque-point" aria-hidden="true"></span>Oral Trainer</div>
+    <nav aria-label="Progression du parcours">
+      <ol class="etapes" id="etapes">
+        <li data-ecran="phase1"><span>1</span> Diagnostic</li>
+        <li data-ecran="phase2"><span>2</span> Cadrage</li>
+        <li data-ecran="phase3"><span>3</span> Simulation</li>
+        <li data-ecran="phase4"><span>4</span> Débrief /20</li>
+        <li data-ecran="phase5"><span>5</span> Ancrage</li>
+      </ol>
+    </nav>
+    <div class="moteur-actif" id="moteur-actif" aria-live="polite"></div>
+  </header>
+
+  <main id="contenu" tabindex="-1">
+    <div id="alerte" class="bandeau bandeau-erreur" role="alert" hidden></div>
+
+    <!-- Accueil : pseudonyme + moteur IA (EF-01…03) -->
+    <section id="ecran-accueil" class="ecran" aria-labelledby="titre-accueil">
+      <h1 id="titre-accueil">Entraînez votre prise de parole à forts enjeux</h1>
+      <p class="chapeau">Diagnostic, cadrage, simulation vocale face à un interlocuteur exigeant, note sur 20 et
+        micro-exercice ciblé. Sans complaisance.</p>
+      <form id="form-accueil" class="carte formulaire" novalidate>
+        <label for="pseudo">Pseudonyme local</label>
+        <input id="pseudo" name="pseudo" autocomplete="nickname" required minlength="2" maxlength="40"
+               placeholder="ex. alex-negociation">
+        <p class="aide">Aucune donnée nominative : le pseudonyme sert uniquement à suivre votre progression.</p>
+
+        <label for="moteur">Moteur IA</label>
+        <select id="moteur" name="moteur"></select>
+
+        <div id="bloc-cle" hidden>
+          <label for="cle-api">Clé API</label>
+          <input id="cle-api" name="cle-api" type="password" autocomplete="off" spellcheck="false">
+          <p class="aide">Conservée uniquement en mémoire du serveur local pendant 2 h, jamais enregistrée.</p>
+          <label for="modele">Modèle (facultatif)</label>
+          <input id="modele" name="modele" autocomplete="off" spellcheck="false">
+        </div>
+        <button type="submit" class="btn btn-principal">Commencer le diagnostic</button>
+      </form>
+    </section>
+
+    <!-- Phase 1 : onboarding adaptatif (EF-10…13) -->
+    <section id="ecran-phase1" class="ecran" aria-labelledby="titre-phase1" hidden>
+      <p class="surtitre">Phase 1 — Diagnostic adaptatif</p>
+      <h2 id="titre-phase1" tabindex="-1">Diagnostic</h2>
+      <div id="onboarding"></div>
+    </section>
+
+    <!-- Phase 2 : cadrage & préparation (EF-20…26) -->
+    <section id="ecran-phase2" class="ecran" aria-labelledby="titre-phase2" hidden>
+      <p class="surtitre">Phase 2 — Cadrage &amp; préparation stratégique</p>
+      <h2 id="titre-phase2" tabindex="-1">Votre plan de bataille</h2>
+      <div id="cadrage"></div>
+    </section>
+
+    <!-- Phase 3 : simulation vocale (EF-30…36) -->
+    <section id="ecran-phase3" class="ecran" aria-labelledby="titre-phase3" hidden>
+      <p class="surtitre">Phase 3 — Simulation en temps réel</p>
+      <h2 id="titre-phase3" tabindex="-1">Face à l'interlocuteur</h2>
+      <div class="tableau-bord">
+        <div class="indicateur"><span class="indicateur-libelle">Temps</span>
+          <span id="sim-chrono" class="chrono">00:00</span></div>
+        <div class="indicateur"><span class="indicateur-libelle">Béquilles</span>
+          <span id="sim-tics" class="compteur">0</span></div>
+        <div class="indicateur"><span class="indicateur-libelle">Silences pleins</span>
+          <span id="sim-silences" class="compteur">0</span></div>
+        <label class="bascule"><input type="checkbox" id="tts" checked> Voix de l'interlocuteur</label>
+      </div>
+      <div id="sim-info" class="bandeau" role="status" hidden></div>
+      <ol id="dialogue" class="dialogue" aria-live="polite" aria-label="Échange"></ol>
+      <div id="sim-saisie"></div>
+      <div class="actions">
+        <button type="button" id="sim-envoyer" class="btn btn-principal">Envoyer ma réponse</button>
+        <button type="button" id="sim-terminer" class="btn btn-secondaire">Terminer et évaluer</button>
+        <button type="button" id="sim-abandonner" class="btn btn-discret">Abandonner</button>
+      </div>
+    </section>
+
+    <!-- Phase 4 : débriefing /20 (EF-40…45) -->
+    <section id="ecran-phase4" class="ecran" aria-labelledby="titre-phase4" hidden>
+      <p class="surtitre">Phase 4 — Débriefing &amp; évaluation</p>
+      <h2 id="titre-phase4" tabindex="-1">Verdict</h2>
+      <div id="debrief"></div>
+    </section>
+
+    <!-- Phase 5 : ancrage 90 s (EF-50…55) -->
+    <section id="ecran-phase5" class="ecran" aria-labelledby="titre-phase5" hidden>
+      <p class="surtitre">Phase 5 — Ancrage &amp; micro-exercice</p>
+      <h2 id="titre-phase5" tabindex="-1">Micro-exercice ciblé</h2>
+      <div id="ancrage"></div>
+    </section>
+
+    <!-- Bilan : progression Shu-Ha-Ri (EF-55) -->
+    <section id="ecran-bilan" class="ecran" aria-labelledby="titre-bilan" hidden>
+      <p class="surtitre">Bilan</p>
+      <h2 id="titre-bilan" tabindex="-1">Progression Shu – Ha – Ri</h2>
+      <div id="bilan"></div>
+    </section>
+  </main>
+  <noscript><p class="bandeau bandeau-erreur">JavaScript est nécessaire pour utiliser Oral Trainer.</p></noscript>
+</body>
+</html>

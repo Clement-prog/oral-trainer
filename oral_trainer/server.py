@@ -2,7 +2,8 @@
 
 Socle (tâche #4) : santé, référentiel, moteurs, sessions, apprenants/progression,
 création de séance et tours de simulation via le moteur de la session.
-Les routes onboarding/cadrage/évaluation/ancrage arrivent avec les lots B–E.
+Parcours 5 phases (tâche #5) : onboarding adaptatif, cadrage, démarrage de simulation,
+évaluation /20 (`scoring.py`, 409 si déjà évaluée), ancrage 90 s et progression Shu-Ha-Ri.
 
 Lancement : `python3 -m oral_trainer.server --port 8765` (127.0.0.1, à la demande).
 """
@@ -16,9 +17,10 @@ import re
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qsl, unquote, urlsplit
 
-from . import __version__
+from . import __version__, ancrage, cadrage, onboarding, scoring, simulation
+from .analyse import compter_bequilles, mots
 from .config import DEFAULT_HOST, DEFAULT_PORT, MAX_BODY_BYTES, WEB_DIR
 from .engines import MOTEURS, EngineError, SimContext, Turn, get_engine, lister_moteurs
 from .parametres import PRESSION_LIBELLES, PRESSION_PAR_MODULE, PRESSIONS, PROFIL_PAR_MODULE, TRAME_PAR_MODULE
@@ -66,6 +68,18 @@ def _champ_texte(corps: dict, nom: str, *, requis=True, mini=1, maxi=TEXTE_MAX) 
     return valeur.strip()
 
 
+def _duree(corps: dict) -> int | None:
+    duree_ms = corps.get("duree_ms")
+    if duree_ms is not None and (not isinstance(duree_ms, int) or isinstance(duree_ms, bool)
+                                 or not 0 <= duree_ms <= 3_600_000):
+        raise ApiError(400, "Champ « duree_ms » invalide.")
+    return duree_ms
+
+
+def ref_criteres(ref: Referentiel) -> tuple[str, ...]:
+    return ref.ids("criteres")
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = f"OralTrainer/{__version__}"
     sys_version = ""
@@ -86,6 +100,14 @@ class Handler(BaseHTTPRequestHandler):
         ("GET", r"/api/seances/(?P<sid>\d+)", "seance_lire"),
         ("POST", r"/api/seances/(?P<sid>\d+)/tours", "tour_ajouter"),
         ("POST", r"/api/seances/(?P<sid>\d+)/abandon", "seance_abandonner"),
+        ("GET", r"/api/onboarding/questions", "onboarding_question"),
+        ("POST", r"/api/onboarding", "onboarding_valider"),
+        ("GET", r"/api/seances/(?P<sid>\d+)/cadrage", "cadrage"),
+        ("POST", r"/api/seances/(?P<sid>\d+)/demarrer", "simulation_demarrer"),
+        ("POST", r"/api/seances/(?P<sid>\d+)/evaluation", "evaluation_creer"),
+        ("GET", r"/api/seances/(?P<sid>\d+)/evaluation", "evaluation_lire"),
+        ("GET", r"/api/seances/(?P<sid>\d+)/ancrage", "ancrage_lire"),
+        ("POST", r"/api/seances/(?P<sid>\d+)/ancrage", "ancrage_soumettre"),
     ]
     _COMPILEES = [(m, re.compile(r), n) for m, r, n in ROUTES]
 
@@ -262,8 +284,10 @@ class Handler(BaseHTTPRequestHandler):
         modules = []
         for module in self.app.referentiel.modules:
             evaluations = storage.evaluations_module(apprenant["id"], module.id)
-            modules.append({"module_id": module.id, "nom": module.nom, "niveau": niveaux.get(module.id, "shu"),
-                            "notes": [e["total"] for e in evaluations]})
+            niveau = niveaux.get(module.id, "shu")
+            modules.append({"module_id": module.id, "nom": module.nom, "niveau": niveau,
+                            "notes": [e["total"] for e in evaluations],
+                            "recommandation": ancrage.RECOMMANDATIONS[niveau]})
         return 200, {"pseudo": apprenant["pseudo"], "modules": modules,
                      "seances": storage.seances_apprenant(apprenant["id"])}
 
@@ -284,13 +308,16 @@ class Handler(BaseHTTPRequestHandler):
         if trame_id not in ref.ids("trames"):
             raise ApiError(400, "Trame inconnue.")
         enjeu = _champ_texte(corps, "enjeu", mini=ENJEU_MIN, maxi=ENJEU_MAX)
+        return 201, self._creer_seance(session, apprenant, module_id, profil_id, pression, enjeu, trame_id)
+
+    def _creer_seance(self, session, apprenant, module_id, profil_id, pression, enjeu, trame_id) -> dict:
         seance = self.app.storage.creer_seance(
             apprenant_id=apprenant["id"], module_id=module_id, profil_id=profil_id, pression=pression,
             enjeu=enjeu, trame_id=trame_id, moteur=session.moteur,
             niveau=self.app.storage.niveau(apprenant["id"], module_id),
         )
         session.seance_id = seance["id"]
-        return 201, seance
+        return seance
 
     def r_seance_lire(self, corps, sid):
         seance = self._seance(sid)
@@ -308,10 +335,7 @@ class Handler(BaseHTTPRequestHandler):
         if seance["statut"] != "en_cours":
             raise ApiError(409, "Séance clôturée : plus aucun tour possible.")
         texte = _champ_texte(corps, "texte")
-        duree_ms = corps.get("duree_ms")
-        if duree_ms is not None and (not isinstance(duree_ms, int) or isinstance(duree_ms, bool)
-                                     or not 0 <= duree_ms <= 3_600_000):
-            raise ApiError(400, "Champ « duree_ms » invalide.")
+        duree_ms = _duree(corps)
         historique = [Turn(t["locuteur"], t["texte"], t["tactique"]) for t in self.app.storage.tours(seance["id"])]
         historique.append(Turn("apprenant", texte))
         contexte = SimContext(seance["id"], seance["module_id"], seance["profil_id"], seance["pression"],
@@ -325,8 +349,128 @@ class Handler(BaseHTTPRequestHandler):
             {"locuteur": "apprenant", "texte": texte, "duree_ms": duree_ms},
             {"locuteur": "interlocuteur", "texte": reponse.texte, "tactique": reponse.tactique},
         ])
+        tours = self.app.storage.tours(seance["id"])
+        ref = self.app.referentiel
+        cumul = compter_bequilles("\n".join(t["texte"] for t in tours if t["locuteur"] == "apprenant"), ref)
         return 201, {"rang_apprenant": rangs[0], "moteur": session.moteur,
-                     "replique": {"rang": rangs[1], "texte": reponse.texte, "tactique": reponse.tactique}}
+                     "replique": {"rang": rangs[1], "texte": reponse.texte, "tactique": reponse.tactique},
+                     "analyse": {"nb_mots": len(mots(texte)), "tics_tour": compter_bequilles(texte, ref),
+                                 "tics_cumul": cumul},  # EF-33
+                     "fin_suggeree": simulation.fin_suggeree(seance["module_id"], tours)}
+
+    # --- Phase 1 : onboarding adaptatif ------------------------------------------------------------
+    def r_onboarding_question(self, corps):
+        reponses = dict(parse_qsl(urlsplit(self.path).query))
+        try:
+            question = onboarding.question_suivante(reponses, self.app.referentiel)
+        except onboarding.OnboardingError as e:
+            raise ApiError(400, str(e)) from None
+        etape = len([k for k in ("q1", "q2", "q2bis", "q3", "q4") if k in reponses]) + 1
+        return 200, {"question": question, "etape": etape, "total": onboarding.nombre_questions(reponses),
+                     "termine": question is None}
+
+    def r_onboarding_valider(self, corps):
+        session = self._session()
+        apprenant = self._apprenant(str(corps.get("pseudo", "")))
+        try:
+            profil = onboarding.resoudre(corps.get("reponses"), self.app.referentiel)
+        except onboarding.OnboardingError as e:
+            raise ApiError(400, str(e)) from None
+        seance = self._creer_seance(session, apprenant, profil.module_id, profil.profil_id, profil.pression,
+                                    profil.enjeu, profil.trame_id)
+        return 201, {"seance": seance, "profil": profil.as_dict(),
+                     "recapitulatif": onboarding.recapitulatif(profil, seance["niveau"], self.app.referentiel)}
+
+    # --- Phase 2 : cadrage ------------------------------------------------------------------------
+    def r_cadrage(self, corps, sid):
+        return 200, cadrage.construire(self._seance(sid), self.app.referentiel)
+
+    # --- Phase 3 : démarrage de la simulation -----------------------------------------------------
+    def r_simulation_demarrer(self, corps, sid):
+        seance = self._seance(sid)
+        if seance["statut"] != "en_cours":
+            raise ApiError(409, "Séance clôturée.")
+        tours = self.app.storage.tours(seance["id"])
+        if not tours:  # idempotent : la réplique d'ouverture n'est stockée qu'une fois
+            self.app.storage.ajouter_tours(seance["id"], [
+                {"locuteur": "interlocuteur", "texte": simulation.ouverture(seance), "tactique": "ouverture"}])
+            tours = self.app.storage.tours(seance["id"])
+        return 200, {"parametres": simulation.parametres(seance["module_id"]), "tours": tours}
+
+    # --- Phase 4 : évaluation /20 -----------------------------------------------------------------
+    def r_evaluation_creer(self, corps, sid):
+        seance = self._seance(sid)
+        storage, ref = self.app.storage, self.app.referentiel
+        if seance["statut"] == "evaluee":
+            raise ApiError(409, "Séance déjà évaluée.")  # EF-45
+        if seance["statut"] != "en_cours":
+            raise ApiError(409, "Séance abandonnée : non notée.")  # EF-36
+        tours = storage.tours(seance["id"])
+        if not any(t["locuteur"] == "apprenant" for t in tours):
+            raise ApiError(400, "Aucune prise de parole à évaluer.")
+        carte = scoring.noter(tours, seance["module_id"], seance["trame_id"], ref)  # EF-44
+        debrief = scoring.debrief(carte, tours, seance["trame_id"], seance["enjeu"], ref)
+        debrief.update(justifications=carte.justifications, analyse=carte.analyse, ratio_parole=carte.ratio_parole)
+        storage.enregistrer_evaluation(seance["id"], "simulation", carte.notes, carte.tics, debrief)
+        storage.changer_statut(seance["id"], "evaluee")
+        niveau = self._maj_niveau(seance)
+        return 201, {**self._evaluation_vue(seance, storage.evaluations(seance["id"])[0]), "niveau": niveau}
+
+    def _maj_niveau(self, seance: dict) -> dict:
+        """EF-54 : recalcul Shu-Ha-Ri après chaque évaluation de simulation."""
+        storage = self.app.storage
+        avant = storage.niveau(seance["apprenant_id"], seance["module_id"])
+        evaluations = storage.evaluations_module(seance["apprenant_id"], seance["module_id"])
+        apres = ancrage.nouveau_niveau(avant, [e["total"] for e in evaluations], evaluations[-1])
+        storage.definir_niveau(seance["apprenant_id"], seance["module_id"], apres)
+        return {"avant": avant, "apres": apres, "recommandation": ancrage.RECOMMANDATIONS[apres]}
+
+    def _evaluation_vue(self, seance: dict, evaluation: dict) -> dict:
+        ref = self.app.referentiel
+        debrief = json.loads(evaluation["debrief_json"])
+        notes = {c.id: evaluation[c.id] for c in ref.criteres}
+        return {"seance_id": seance["id"], "total": evaluation["total"], "notes": notes,
+                "criteres": [{"id": c.id, "nom": c.nom, "note": notes[c.id], "bareme": c.bareme,
+                              **debrief.get("justifications", {}).get(c.id, {})} for c in ref.criteres],
+                "tics": json.loads(evaluation["tics_json"]), "debrief": debrief}
+
+    def _evaluation_simulation(self, seance: dict) -> dict:
+        evaluation = next((e for e in self.app.storage.evaluations(seance["id"]) if e["type"] == "simulation"), None)
+        if evaluation is None:
+            raise ApiError(404, "Séance non évaluée : passez par la phase 4.")
+        return evaluation
+
+    def r_evaluation_lire(self, corps, sid):
+        seance = self._seance(sid)
+        return 200, self._evaluation_vue(seance, self._evaluation_simulation(seance))
+
+    # --- Phase 5 : ancrage ------------------------------------------------------------------------
+    def r_ancrage_lire(self, corps, sid):
+        seance = self._seance(sid)
+        evaluation = self._evaluation_simulation(seance)
+        notes = {c: evaluation[c] for c in ref_criteres(self.app.referentiel)}
+        fait = next((e for e in self.app.storage.evaluations(seance["id"]) if e["type"] == "ancrage"), None)
+        return 200, {**ancrage.consigne(notes, self.app.referentiel.trame(seance["trame_id"]).nom,
+                                        self.app.referentiel),
+                     "resultat": json.loads(fait["debrief_json"]) if fait else None}
+
+    def r_ancrage_soumettre(self, corps, sid):
+        seance = self._seance(sid)
+        storage, ref = self.app.storage, self.app.referentiel
+        evaluation = self._evaluation_simulation(seance)
+        if any(e["type"] == "ancrage" for e in storage.evaluations(seance["id"])):
+            raise ApiError(409, "Ancrage déjà réalisé pour cette séance.")
+        texte = _champ_texte(corps, "texte")
+        duree_ms = _duree(corps)
+        notes = {c: evaluation[c] for c in ref_criteres(ref)}
+        cible = scoring.critere_le_plus_faible(notes)
+        apres = ancrage.renoter(cible, texte, duree_ms, seance["module_id"], seance["trame_id"], ref)
+        resultat = {"critere": cible, "nom": ref.critere(cible).nom, "avant": notes[cible], "apres": apres,
+                    "delta": apres - notes[cible]}
+        tics = compter_bequilles(texte, ref)
+        storage.enregistrer_evaluation(seance["id"], "ancrage", {**notes, cible: apres}, tics, resultat)  # EF-53
+        niveau = storage.niveau(seance["apprenant_id"], seance["module_id"])
+        return 201, {**resultat, "tics": tics, "niveau": niveau, "recommandation": ancrage.RECOMMANDATIONS[niveau]}
 
 
 class OralTrainerServer(ThreadingHTTPServer):
