@@ -1,11 +1,18 @@
 # Oral Trainer — Communication, Négociation & Leadership — STATE (mémoire de reprise)
 
 > Lu au début de CHAQUE cycle par l'agent (contexte frais) ; mis à jour à la fin de chaque tâche.
-> Dernière mise à jour : 12/12/2026 — [Fidia Brain / Claude] tâche #6 (moteur de débriefing /20 : axes d'amélioration concrets + débrief qualitatif distant validé par schéma JSON avec repli local).
+> Dernière mise à jour : 12/12/2026 — [Fidia Brain / Claude] tâche #8 (lancement détaché `scripts/serveur.sh`, relance immédiate du port, vérification locale du service).
+>
+> **État réel du service (12/12/2026 ~15:40)** : actif sur `127.0.0.1:8765` (écoute locale uniquement), lancé par
+> `scripts/serveur.sh start` (setsid + nohup, PID dans `data/server.pid`, logs dans `data/server.log`).
+> ⚠️ Il tourne dans le cgroup du worker d'agent (`system.slice/brain-worker-….service`) : il survit aux commandes et
+> aux fins de session shell, **mais pas à l'arrêt de ce service systemd**. Contrôler avec `scripts/serveur.sh status`,
+> relancer avec `scripts/serveur.sh start`. Persistance réelle = supervision systemd (hors périmètre, voir parking lot).
 
 ## 1. Prochaine étape exacte
-**Recette navigateur réelle + Lot D** : lancer `python3 -m oral_trainer.server --port 8765 --db :memory:`, dérouler
-le parcours complet dans Chrome (micro `fr-FR`, TTS, alerte 80 %, repli texte) et Firefox (repli texte), corriger les
+**Recette navigateur réelle + Lot D** : d'abord `scripts/serveur.sh status` (si inactif : `scripts/serveur.sh start`) ; ouvrir l'app via le reverse-proxy (`https://<hôte>/oral/`, avec la barre
+oblique finale) et en direct (`http://127.0.0.1:8765/`), vérifier dans l'onglet Réseau que CSS/JS/favicon et `/api/…`
+partent bien sous `/oral/`, puis dérouler le parcours complet dans Chrome (micro `fr-FR`, TTS, alerte 80 %, repli texte) et Firefox (repli texte), corriger les
 écarts d'UI constatés (dont la nouvelle carte « Axes d'amélioration concrets » de la phase 4) ; puis enrichir `oral_trainer/engines/local.py` (banque de répliques module × profil × tour,
 sans modifier `planifier_tactique`) avec tests dans `tests/test_engines.py`.
 
@@ -20,6 +27,8 @@ sans modifier `planifier_tactique`) avec tests dans `tests/test_engines.py`.
 - [x] Lot B — Analyse & notation : `analyse.py`, `scoring.py` + débrief local (3 reformulations, priorité unique) (vérifié : `test_analyse`, `test_scoring` — CA-2, CA-3, CA-4)
 - [x] Lot C — Onboarding & cadrage : `onboarding.py` (table 3.2, Q2bis, profils pertinents en tête), `cadrage.py` (shu/ha/ri, m3/m6) (vérifié : `test_onboarding` — CA-8, `test_cadrage`)
 - [x] Lot D (partiel) — `simulation.py` : durées 5.1, alerte 80 %, tours max, ouverture déterministe, fin suggérée (vérifié : `test_cadrage.SimulationTest`)
+- [x] Service derrière préfixe reverse-proxy (`/oral/`, Caddy retire le préfixe) : liens relatifs `static/…` dans `index.html`, `urlApi()` (résolution via `document.baseURI`) dans `app.js`, `server.py` sert `/`, `/static/<f>` et `/<f>` avec garde-fous conservés (vérifié : `test_web.ServiceStatiqueTest`, `test_server.test_statique_anti_traversee`, curl sur 127.0.0.1:8765 ; **pas encore vérifié via Caddy dans un navigateur**)
+- [x] Exploitation locale : `scripts/serveur.sh {start|stop|restart|status}` (127.0.0.1 forcé, détaché, PID/logs sous `data/`) + `allow_reuse_address = True` (relance immédiate malgré TIME_WAIT, pas de double écouteur) (vérifié : `test_script_serveur`, `test_server.RelanceServeurTest` qui échoue avec l'ancien réglage, 3 `restart` successifs avec trafic, curl : `/`, `/styles.css`, `/app.js`, `/favicon.svg`, `/api/health` → 200 ; `/.git/config`, `/../STATE.md`, `/PROJECT.md` → 404 ; **non persistant au-delà du worker**)
 - [ ] Lot D (reste) — enrichir la banque de `engines/local.py` (module × profil × tour)
 - [x] Lot E — Ancrage & progression Shu-Ha-Ri : `ancrage.py` (EF-50…54) (vérifié : `test_ancrage` — CA-7, et via API dans `test_parcours`)
 - [x] Lot F — API HTTP : `GET /api/onboarding/questions`, `POST /api/onboarding`, `GET …/cadrage`, `POST …/demarrer`, `POST|GET …/evaluation` (409), `GET|POST …/ancrage`, tics en direct dans `/tours` (vérifié : `test_parcours` — CA-1)
@@ -33,6 +42,8 @@ sans modifier `planifier_tactique`) avec tests dans `tests/test_engines.py`.
 - 12/12/2026 [Claude] Tâche #4 : socle backend stdlib (`oral_trainer/` : config, parametres, referentiel, storage, sessions, engines/, server) + 6 fichiers de tests ; 63 tests OK.
 - 12/12/2026 [Claude] Tâche #5 : frontend `web/` 5 phases + `analyse`, `scoring`, `onboarding`, `cadrage`, `simulation`, `ancrage` + routes API ; 7 fichiers de tests ajoutés ; 110 tests OK.
 - 12/12/2026 [Claude] Tâche #6 : moteur de débriefing `debrief.py` (axes d'amélioration concrets, débrief distant validé JSON + repli local), `RemoteEngine.debrief`, `prompt_debrief`, UI phase 4 ; `tests/test_debrief.py` ; 129 tests OK.
+- 12/12/2026 [Claude] Tâche #7 : chargement des statiques et appels API sous préfixe `/oral/` (liens relatifs, `urlApi`, `_statique` accepte `/<fichier>` + refus des segments cachés) ; tests étendus ; 131 tests OK ; serveur relancé sur 127.0.0.1:8765 (log `data/server.log`).
+- 12/12/2026 15:40 [Claude] Tâche #8 : `scripts/serveur.sh` (lancement détaché local), correctif `allow_reuse_address` (relance bloquée ~60 s par TIME_WAIT), 2 fichiers de tests ; 136 tests OK ; service actif sur 127.0.0.1:8765, contrôles curl OK ; persistance limitée au cgroup du worker.
 
 ## 3. Parking lot
 - Graphique de progression par module sur l'écran bilan (skill dataviz) — après Lot G.
@@ -46,6 +57,9 @@ sans modifier `planifier_tactique`) avec tests dans `tests/test_engines.py`.
 - Reprise de séance après rechargement de page (jeton en mémoire seulement → la session est perdue au F5).
 - Débrief distant : tester en conditions réelles (vraies clés) le respect du format JSON par Claude/OpenAI/Gemini ; envisager le mode JSON natif (`response_format` OpenAI, `responseMimeType` Gemini) pour réduire les rejets.
 - Axes d'amélioration : suivre d'une séance à l'autre si l'indicateur mesurable de l'axe n°1 est atteint (historique par critère).
+- Préfixe `/oral` sans barre finale : les liens relatifs se résolvent alors à la racine du domaine → ajouter côté Caddy `redir /oral /oral/ 308` (hors périmètre du projet) ou détecter le cas côté client.
+- Lancer le serveur via un service supervisé plutôt qu'à la main — décision d'exploitation hors périmètre projet. Pas de bus systemd utilisateur disponible ; proposition pour l'opérateur : unité système `oral-trainer.service` avec `WorkingDirectory=/srv/projects/oral-trainer`, `ExecStart=/usr/bin/python3 -m oral_trainer.server --host 127.0.0.1 --port 8765`, `StandardOutput=append:/srv/projects/oral-trainer/data/server.log`, `StandardError=inherit`, `Restart=on-failure` (ou un `systemd-run --unit=oral-trainer …` ponctuel).
+- `HEAD` renvoie 501 (non implémenté) : sans effet pour les navigateurs, mais à ajouter (`do_HEAD`) si Caddy ou une sonde de supervision l'utilise.
 
 ### Relais — tâche #3
 - **Fait** : architecture technique (`docs/ARCHITECTURE.md` : principes, arborescence cible, couches, composants, schéma SQLite complet, API REST par phase, moteurs IA avec interface injectable, sécurité, stratégie de tests) et cahier des charges (`docs/CAHIER_DES_CHARGES.md` : EF-01…55, ENF-01…09, onboarding adaptatif Q1–Q4 + Q2bis avec table de décision Q1 → module/trame/profil/pression, tactiques par pression, grille /20 avec descripteurs 0–4 et heuristiques déterministes, règles Shu-Ha-Ri, CA-1…8, lots A–H). Travail en cours précédent (`PROJECT.md` réécrit, `REFERENTIEL_PEDAGOGIQUE.md`) conservé tel quel ; ajout d'une section 4 « Documents de référence » dans `PROJECT.md`.
@@ -91,6 +105,26 @@ sans modifier `planifier_tactique`) avec tests dans `tests/test_engines.py`.
 - **Tests** : `python3 -m unittest discover -s tests` → `Ran 129 tests in ~1.4s — OK` (aucun réseau : faux transports ; bases `:memory:` ; serveur `127.0.0.1` port 0) ; `node --check web/app.js` OK.
 - **Points d'attention** : aucun appel réel aux API distantes (format JSON à valider avec de vraies clés ; un LLM qui paraphrase le verbatim au lieu de le citer verra ses items rejetés → repli local). La validation des verbatims compare des textes normalisés (`analyse.normaliser`) en sous-chaîne. Le débrief distant ajoute un appel réseau (timeout 30 s) au moment de l'évaluation, en synchrone. L'UI n'est toujours pas recettée dans un vrai navigateur. Les évaluations antérieures persistées n'ont pas de champ `axes` : le front tolère son absence (`d.axes || []`).
 - **Prochaine étape exacte** : recette navigateur réelle (Chrome + Firefox) du parcours via `python3 -m oral_trainer.server --port 8765 --db :memory:` (vérifier l'affichage de la carte « Axes d'amélioration concrets »), puis enrichir la banque de `oral_trainer/engines/local.py` (Lot D reste) avec tests dans `tests/test_engines.py`.
+
+### Relais — tâche #7
+- **Fait** : l'app fonctionne derrière un reverse-proxy à préfixe (Caddy `/oral/` retiré → `127.0.0.1:8765`).
+  `web/index.html` : `href/src` relatifs (`static/favicon.svg`, `static/styles.css`, `static/app.js`) au lieu de `/static/…`.
+  `web/app.js` : `urlApi(chemin)` résout `"/api/…"` relativement à `document.baseURI` (`/oral/` + `api/…`) ; seul `fetch` du fichier, dans `api()`. Les appels gardent la forme `api("GET", "/api/…")` (le test de correspondance des routes en dépend).
+  `oral_trainer/server.py` `_statique` : accepte `/` → index, `/static/<f>`, `/static/` → index, et `/<f>` (ex. `/styles.css`, `/app.js`) ; conserve résolution sous `web_dir`, liste blanche d'extensions, en-têtes CSP/nosniff ; refuse en plus tout segment commençant par `.` et l'octet nul.
+- **Fichiers touchés** : `oral_trainer/server.py`, `web/index.html`, `web/app.js`, `tests/test_web.py`, `tests/test_server.py`, `STATE.md`.
+- **Tests** : `python3 -m unittest discover -s tests` → `Ran 131 tests … OK`. Nouveaux : `ServiceStatiqueTest.test_ressources_sans_prefixe_static` (200 + type + CSP + nosniff + contenu identique pour `/styles.css`, `/app.js`, `/favicon.svg`, `/index.html`, `/static/`), `FichiersWebTest.test_appels_api_relatifs_au_document` ; anti-traversée étendue (`/../STATE.md`, `/%2e%2e/…`, `/..%2fSTATE.md`, `/.git/config`, `/static/.hidden.js`, `/app.js%00.css`, `/oral_trainer/server.py`). Curl manuel sur le serveur relancé : statiques 200, `/PROJECT.md`, `/../STATE.md`, `/.git/config` → 404.
+- **Points d'attention** : il faut accéder à `/oral/` **avec** la barre finale (sinon `static/…` se résout à la racine du domaine) — à régler côté Caddy, hors périmètre. Le serveur précédent (lancé à la main, log `/var/log/oral-trainer.log`) a été arrêté ; le nouveau écrit dans `data/server.log` (pour ne pas écrire hors périmètre) et a été lancé depuis une session d'agent : il peut s'arrêter avec elle → le relancer au besoin avec `cd /srv/projects/oral-trainer && nohup python3 -m oral_trainer.server --host 127.0.0.1 --port 8765 >> data/server.log 2>&1 &`. Après un arrêt, le port peut rester bloqué environ 60 s (TIME-WAIT).
+- **Prochaine étape exacte** : recette navigateur via `/oral/` (voir §1).
+
+### Relais — tâche #8
+- **Fait** : lancement détaché reproductible + vérification locale du service derrière `/oral/`.
+  `scripts/serveur.sh {start|stop|restart|status}` : hôte forcé `127.0.0.1`, `PORT` (défaut 8765), `setsid nohup … </dev/null`, PID `data/server.pid`, logs `data/server.log`, attente de `/api/health` au démarrage, attente de la fin du processus à l'arrêt.
+  `oral_trainer/server.py` : `allow_reuse_address = True` (était `False` → toute relance échouait en `EADDRINUSE` pendant ~60 s à cause des connexions en TIME_WAIT côté serveur ; sous Linux, SO_REUSEADDR n'autorise pas deux écouteurs actifs).
+  Front revérifié sans modification : `index.html` en `static/…` relatif, tous les appels via `api()` → `urlApi()` (`document.baseURI`), déjà couvert par `test_web`.
+- **Fichiers touchés** : `scripts/serveur.sh` (nouveau, exécutable), `oral_trainer/server.py`, `tests/test_script_serveur.py` (nouveau), `tests/test_server.py` (`RelanceServeurTest`), `STATE.md`.
+- **Tests** : `python3 -m unittest discover -s tests` → `Ran 136 tests … OK`. `RelanceServeurTest` vérifié en échec avec `allow_reuse_address = False`. Manuel : 3 `restart` successifs avec trafic OK ; curl `/`, `/styles.css`, `/app.js`, `/favicon.svg`, `/api/health` → 200 (CSP + nosniff présents) ; `/.git/config`, `/../STATE.md`, `/PROJECT.md` → 404 ; `ss` : écoute uniquement sur `127.0.0.1:8765`.
+- **Points d'attention** : le processus a PPID 1 et sa propre session mais reste dans le cgroup `system.slice/brain-worker-….service` : **il sera tué quand ce worker s'arrêtera** (KillMode systemd). En sortir exige `systemd-run`/une unité système ou une écriture dans `/sys/fs/cgroup`, hors périmètre → non fait. La transition vers `allow_reuse_address = True` a été bloquée une fois par des TIME_WAIT hérités de l'instance lancée avec l'ancien code (le noyau exige SO_REUSEADDR des deux côtés) ; désormais réglé. `HEAD` → 501. Accès Caddy à `/oral/` non testé (pas de navigateur, config Caddy hors périmètre).
+- **Prochaine étape exacte** : vérifier `scripts/serveur.sh status` (relancer avec `start` si inactif), puis recette navigateur via `/oral/` et Lot D (voir §1).
 
 ## Relais inter-moteurs (tenu par le runner — ne pas effacer les marqueurs)
 <!-- brain:relais:debut -->

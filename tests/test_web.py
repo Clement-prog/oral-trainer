@@ -39,11 +39,12 @@ class FichiersWebTest(unittest.TestCase):
             self.assertNotIn("style", attrs, tag)
             self.assertFalse([a for a in attrs if a.startswith("on")], tag)
             if tag == "script":
-                self.assertTrue(attrs.get("src", "").startswith("/static/"), attrs)
+                self.assertTrue(attrs.get("src", "").startswith("static/"), attrs)
             if tag in ("link", "script"):
                 cible = attrs.get("href") or attrs.get("src")
-                self.assertTrue(cible.startswith("/static/"), cible)
-                self.assertTrue((WEB / cible.removeprefix("/static/")).is_file(), cible)
+                # Relatif (sans « / » initial) : reste sous un préfixe reverse-proxy comme /oral/.
+                self.assertTrue(cible.startswith("static/"), cible)
+                self.assertTrue((WEB / cible.removeprefix("static/")).is_file(), cible)
         html = (WEB / "index.html").read_text(encoding="utf-8")
         self.assertNotRegex(html, r"<script>(?!</script>)")
         self.assertNotIn("<style", html)
@@ -75,6 +76,12 @@ class FichiersWebTest(unittest.TestCase):
                         "speechSynthesis", "SpeechSynthesisUtterance", "mode saisie texte", "Continuer en simulation locale"):
             self.assertIn(attendu, self.js)
 
+    def test_appels_api_relatifs_au_document(self):
+        # Sous /oral/, fetch("/api/…") sortirait du préfixe : tout passe par urlApi (document.baseURI).
+        self.assertIn("fetch(urlApi(chemin)", self.js)
+        self.assertIn("document.baseURI", self.js)
+        self.assertEqual(len(re.findall(r"\bfetch\(", self.js)), 1)
+
     def test_securite_client(self):
         self.assertFalse("localStorage" in self.js, "localStorage")  # EF-03
         self.assertFalse("sessionStorage" in self.js, "sessionStorage")
@@ -103,6 +110,20 @@ class ServiceStatiqueTest(ServeurLocal):
                     self.assertIn(type_attendu, r.headers["Content-Type"])
                     self.assertEqual(r.headers["Content-Security-Policy"], "default-src 'self'")
                     self.assertTrue(r.read())
+
+    def test_ressources_sans_prefixe_static(self):
+        # Reverse-proxy à préfixe (Caddy retire /oral) : le navigateur peut demander /styles.css.
+        for chemin, type_attendu in (("/styles.css", "text/css"), ("/app.js", "javascript"),
+                                     ("/favicon.svg", "image/svg"), ("/index.html", "text/html"),
+                                     ("/static/", "text/html")):
+            with self.subTest(chemin=chemin):
+                with urllib.request.urlopen(self.base + chemin, timeout=5) as r:
+                    self.assertEqual(r.status, 200)
+                    self.assertIn(type_attendu, r.headers["Content-Type"])
+                    self.assertEqual(r.headers["Content-Security-Policy"], "default-src 'self'")
+                    self.assertEqual(r.headers["X-Content-Type-Options"], "nosniff")
+                    self.assertEqual(r.read(), (WEB / ("index.html" if chemin == "/static/" else
+                                                       chemin.rsplit("/", 1)[-1])).read_bytes())
 
 
 if __name__ == "__main__":

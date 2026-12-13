@@ -196,11 +196,21 @@ class Handler(BaseHTTPRequestHandler):
             self._json(500, {"erreur": "Erreur interne."})
 
     def _statique(self, chemin: str) -> None:
-        relatif = "index.html" if chemin == "/" else chemin.removeprefix("/static/")
-        if relatif == chemin or not relatif:
+        """Sert un fichier de `web/`.
+
+        Formes acceptées : `/` (index), `/static/<fichier>` (liens de index.html) et `/<fichier>`
+        (navigateur ou reverse-proxy à préfixe — Caddy `/oral/` retiré — qui demande `styles.css`
+        sans `/static/`). Sécurité inchangée : cible résolue obligatoirement sous `web_dir`,
+        extensions en liste blanche, aucun segment caché (`.git`, `.env`…)."""
+        relatif = unquote(chemin).lstrip("/")
+        if relatif.startswith("static/"):
+            relatif = relatif.removeprefix("static/")
+        if not relatif:
+            relatif = "index.html"
+        if "\x00" in relatif or any(seg.startswith(".") for seg in relatif.split("/") if seg):
             raise ApiError(404, "Ressource introuvable.")
         racine = self.app.web_dir.resolve()
-        cible = (racine / unquote(relatif)).resolve()
+        cible = (racine / relatif).resolve()
         if (not cible.is_relative_to(racine) or cible.suffix.lower() not in EXTENSIONS_STATIQUES
                 or not cible.is_file()):
             raise ApiError(404, "Ressource introuvable.")
@@ -483,7 +493,9 @@ class Handler(BaseHTTPRequestHandler):
 
 class OralTrainerServer(ThreadingHTTPServer):
     daemon_threads = True
-    allow_reuse_address = False
+    # SO_REUSEADDR : relance immédiate malgré les connexions en TIME_WAIT (le serveur ferme en premier).
+    # Sous Linux, cela n'autorise PAS deux écouteurs simultanés sur le même port (vérifié par test).
+    allow_reuse_address = True
 
     def __init__(self, adresse: tuple[str, int], app: App):
         self.app = app

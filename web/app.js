@@ -48,6 +48,13 @@ function mmss(s) {
 }
 
 /* --- API --------------------------------------------------------------------------------------- */
+/* Derrière un reverse-proxy à préfixe (ex. Caddy `/oral/` → 127.0.0.1:8765), un chemin absolu
+ * « /api/… » sortirait du préfixe : on résout donc chaque appel relativement au document
+ * (`https://hote/oral/` + `api/…` → `https://hote/oral/api/…`). Sans préfixe, rien ne change. */
+function urlApi(chemin) {
+  return new URL(chemin.replace(/^\/+/, ""), document.baseURI).href;
+}
+
 async function api(methode, chemin, corps) {
   const options = { method: methode, headers: {} };
   if (etat.jeton) options.headers["X-Session"] = etat.jeton;
@@ -55,7 +62,7 @@ async function api(methode, chemin, corps) {
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(corps);
   }
-  const reponse = await fetch(chemin, options);
+  const reponse = await fetch(urlApi(chemin), options);
   const donnees = await reponse.json().catch(() => ({}));
   if (!reponse.ok) {
     const erreur = new Error(donnees.erreur || `Erreur ${reponse.status}`);

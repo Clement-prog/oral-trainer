@@ -101,7 +101,9 @@ class ServeurTest(unittest.TestCase):
 
     def test_statique_anti_traversee(self):
         for chemin in ("/static/../STATE.md", "/static/%2e%2e/PROJECT.md", "/static/../../etc/passwd",
-                       "/PROJECT.md", "/static/x.py"):
+                       "/PROJECT.md", "/static/x.py", "/../STATE.md", "/%2e%2e/PROJECT.md",
+                       "/..%2fSTATE.md", "/.git/config", "/static/.hidden.js", "/app.js%00.css",
+                       "/oral_trainer/server.py", "/tests/test_web.py"):
             with self.subTest(chemin=chemin):
                 self.assertEqual(self.appel("GET", chemin)[0], 404)
 
@@ -187,3 +189,38 @@ class ServeurTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RelanceServeurTest(unittest.TestCase):
+    """Redémarrage immédiat sur le même port (TIME_WAIT) sans permettre deux écouteurs simultanés."""
+
+    def demarrer(self, port):
+        storage = Storage.memoire()
+        serveur = creer_serveur(App(storage), "127.0.0.1", port)
+        thread = threading.Thread(target=serveur.serve_forever, daemon=True)
+        thread.start()
+        return serveur, thread, storage
+
+    def arreter(self, serveur, thread, storage):
+        serveur.shutdown()
+        serveur.server_close()
+        thread.join(5)
+        storage.close()
+
+    def test_relance_immediate_et_port_non_partage(self):
+        premier = self.demarrer(0)
+        port = premier[0].server_address[1]
+        try:
+            # Le serveur ferme la connexion en premier → socket côté serveur en TIME_WAIT.
+            with urllib.request.urlopen("http://127.0.0.1:%d/api/health" % port, timeout=5) as r:
+                self.assertEqual(r.status, 200)
+            with self.assertRaises(OSError):  # un second écouteur sur un port actif est refusé
+                creer_serveur(App(Storage.memoire()), "127.0.0.1", port)
+        finally:
+            self.arreter(*premier)
+        second = self.demarrer(port)  # échouait (EADDRINUSE) avec allow_reuse_address = False
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:%d/api/health" % port, timeout=5) as r:
+                self.assertEqual(r.status, 200)
+        finally:
+            self.arreter(*second)

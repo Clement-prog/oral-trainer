@@ -4,3 +4,13 @@ __pycache__/
 .env
 *.log
 data/
+.env*
+*.pem
+*.key
+*.sqlite*
+*.db*
+*.zip
+.pytest_cache/
+*.bak*
+data/*.db
+data/*.sqlite*
